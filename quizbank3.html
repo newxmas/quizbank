@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ISMS-P 세부설명과 인증항목 매칭 객관식 문제은행 v2.0 (통일안)</title>
+  <title>ISMS-P 세부설명과 인증항목 매칭 객관식 문제은행 v1.0 (통일안)</title>
   <!-- 보안: 외부 CDN 사용 시 네트워크/무결성 주의. 폐쇄망 환경에서는 로컬 xlsx.full.min.js로 교체 권장 -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
   <style>
@@ -183,7 +183,8 @@ function isHeaderRow(row) {
 }
 function splitCasesCell(cellValue) {
   const raw = String(cellValue ?? "").trim(); if (!raw) return [];
-  return Array.from(new Set(raw.split(/?
+  return Array.from(new Set(raw.split(/
+?
 +/).map(s => s.replace(/^[•·\-*]\s*/, "").trim()).filter(Boolean)));
 }
 function tokenize(text) { return String(text ?? "").toLowerCase().replace(/[^가-힣a-z0-9\s]/g, " ").split(/\s+/).filter(t => t.length >= 2 && !STOPWORDS.has(t)); }
