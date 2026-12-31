@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ISMS-P 결함사례와 인증항목 매칭 객관식 문제은행 v1.0 (통일안)</title>
+  <!-- 보안: 폐쇄망 환경에서는 로컬 xlsx.full.min.js로 교체 권장 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --border: #e5e7eb;
+      --ok: #15803d;
+      --ok-bg: #f0fdf4;
+      --bad: #b91c1c;
+      --bad-bg: #fef2f2;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+    header { margin-bottom: 20px; }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .sub { color: var(--muted); font-size: 14px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 9px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+    select.ctrl { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: #fff; font-size: 13px; cursor: pointer; user-select: none; }
+    .chip.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .set-card { border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; background: #fff; }
+    .set-title { font-size: 13px; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+    .q-case { font-size: 16px; font-weight: 700; margin-bottom: 12px; white-space: pre-wrap; word-break: keep-all; }
+    .choices { display: grid; gap: 9px; }
+    .choice-btn { width: 100%; text-align: left; padding: 13px 16px; border-radius: 10px; border: 1px solid var(--border); background: #fff; font-size: 16px; line-height: 1.45; cursor: pointer; }
+    .choice-btn.picked { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 700; }
+    .choice-btn.correct-choice { background: var(--ok-bg); border-color: #86efac; color: var(--ok); font-weight: 700; }
+    .choice-btn.wrong-choice { background: var(--bad-bg); border-color: #fca5a5; color: var(--bad); font-weight: 700; }
+    .explain { margin-top: 14px; padding: 14px; border-radius: 10px; font-size: 14px; }
+    .explain.ok { background: var(--ok-bg); border: 1px solid #bbf7d0; color: var(--ok); }
+    .explain.bad { background: var(--bad-bg); border: 1px solid #fecaca; color: var(--bad); }
+    .explain-body { color: var(--text); margin-top: 8px; }
+    .meta { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .case-box { margin-top: 6px; padding: 10px 12px; border-radius: 8px; background: #f9fafb; border: 1px dashed #d1d5db; font-size: 15px; }
+    .case-list { margin: 6px 0 0; padding-left: 20px; }
+    .case-list li { margin-bottom: 4px; }
+    .case-list li:last-child { margin-bottom: 0; }
+    .case-highlight { font-weight: 700; color: #111827; background: var(--warn-bg); padding: 1px 4px; border-radius: 4px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ISMS-P 결함사례와 인증항목 매칭 객관식 문제은행 v1.0</h1>
+    <div class="sub">Sheet 1: 출제용(A 카테고리 · B 항목번호 · C 항목명 · D Root/Cause · E 결함사례 · F 세부설명) · Sheet 2: 참조용(A 항목번호+이름 · B 결함사례 · C 무시) · 통일안 적용</div>
+  </header>
+
+  <section class="panel" id="configPanel">
+    <div class="row">
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+      <button class="btn" id="sampleBtn" type="button">샘플 데이터로 테스트</button>
+      <button class="btn" id="resetDeckBtn" type="button">1회독 큐 초기화</button>
+      <span id="statusText" class="sub">파일을 업로드하거나 샘플 데이터를 불러오세요.</span>
+    </div>
+    <div class="row" style="margin-top: 14px;">
+      <label for="setsPerPageSelect"><strong>페이지당 문항 수</strong></label>
+      <select id="setsPerPageSelect" class="ctrl">
+        <option value="5" selected>5문항</option>
+        <option value="6">6문항</option>
+        <option value="7">7문항</option>
+        <option value="8">8문항</option>
+        <option value="9">9문항</option>
+        <option value="10">10문항</option>
+      </select>
+    </div>
+    <div style="margin-top: 14px;">
+      <strong>유사 보기 구성 기준</strong>
+      <div class="row" style="margin-top: 6px;">
+        <button class="btn active" id="modeHybridBtn" type="button">A열 동일 + 키워드 유사도 우선</button>
+        <button class="btn" id="modeKeywordBtn" type="button">키워드 유사도 우선 (카테고리 교차 허용)</button>
+      </div>
+    </div>
+    <div style="margin-top: 14px;">
+      <strong>카테고리(A열) 선택 (복수 선택 가능)</strong>
+      <div class="chips" id="categoryChips"></div>
+    </div>
+    <div class="row" style="margin-top: 16px;">
+      <button class="btn primary" id="startBtn" type="button">문제 출제 시작</button>
+      <span id="deckProgressText" class="sub"></span>
+      <span id="scoreText" class="sub"></span>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="quizPanel">
+    <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+      <h2 style="margin:0; font-size:18px;">문제 페이지 — 제시된 결함사례(Sheet 1 E열)에 가장 알맞은 인증항목(B+C열)을 선택하시오.</h2>
+      <span id="quizDeckText" class="sub"></span>
+    </div>
+    <div id="questionList"></div>
+    <div class="row" style="margin-top: 14px;">
+      <button class="btn primary" id="gradeBtn" type="button">채점하기</button>
+      <button class="btn" id="backToConfigBtn" type="button">설정으로 돌아가기</button>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="gradePanel">
+    <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+      <h2 style="margin:0; font-size:18px;">채점 페이지</h2>
+      <span id="gradeScoreText" class="sub"></span>
+    </div>
+    <div id="gradeList"></div>
+    <div class="row" style="margin-top: 14px;">
+      <button class="btn primary" id="nextBtn" type="button">다음문제</button>
+      <button class="btn" id="gradeToConfigBtn" type="button">설정으로 돌아가기</button>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+const CHOICES_PER_SET = 5;
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_ROWS = 20000;
+
+const SAMPLE_SHEET1 = [
+  ["3. 개인정보 처리단계별 요구사항", "3.2.2", "개인정보 품질보장", "변경 반영 절차 미비", "정보주체가 개명 또는 주민등록번호를 변경하였을 경우, 이를 반영하여 정보를 수정할 수 있는 절차와 방법이 없는 경우", "수집·이용하는 개인정보는 정확하고 최신 상태로 유지되어야 합니다."],
+  ["3. 개인정보 처리단계별 요구사항", "3.2.1", "개인정보 수집 시 파기·동의", "목적 외 항목 수집", "서비스 제공에 불필요한 주민등록번호를 필수 입력값으로 수집하는 경우", "법령상 근거 없이 고유식별정보를 수집하지 않도록 통제해야 합니다."],
+  ["3. 개인정보 처리단계별 요구사항", "3.4.1", "개인정보 파기", "보관기간 경과 미파기", "회원 탈퇴 후 5년이 지나도 파기 배치 작업이 누락되어 DB에 잔존하는 경우", "보유기간 경과 또는 처리 목적 달성 시 지체 없이 파기해야 합니다."],
+  ["2. 보호대책 요구사항", "2.6.1", "접근통제", "권한 검토 누락", "퇴사자 계정이 즉시 비활성화되지 않아 내부 시스템 접속이 유지되는 경우", "업무 변경 및 퇴사 시 접근권한을 즉시 회수해야 합니다."],
+  ["2. 보호대책 요구사항", "2.6.2", "접근권한 관리", "과도한 권한 부여", "일반 조회 업무 담당자에게 관리자급 DB 권한이 부여된 경우", "최소권한 원칙에 따라 직무별 접근권한을 차등 부여해야 합니다."],
+  ["2. 보호대책 요구사항", "2.7.2", "암호화 적용", "전송구간 평문 노출", "내부 API 구간에서 TLS 없이 평문으로 인증 토큰을 전송하는 경우", "중요정보는 저장 및 전송 시 암호화해야 합니다."],
+  ["1. 관리체계 수립 및 운영", "1.1.3", "최고책임자 지정", "역할 문서화 부재", "CPO/CISO 지정 공고는 있으나 실제 의사결정 권한과 책임이 미정의된 경우", "관리체계 운영을 위한 책임과 권한을 명확히 해야 합니다."]
+];
+
+const SAMPLE_SHEET2 = [
+  ["3.2.2 개인정보 품질보장", "정보주체가 개명 또는 주민등록번호를 변경하였을 경우, 이를 반영하여 정보를 수정할 수 있는 절차와 방법이 없는 경우", "무시"],
+  ["3.2.2 개인정보 품질보장", "외부 기관 정정 통보를 수신하고도 내부 시스템의 개인정보 갱신이 반영되지 않은 경우", "무시"],
+  ["3.2.1 개인정보 수집 시 파기·동의", "서비스 제공에 불필요한 주민등록번호를 필수 입력값으로 수집하는 경우", "무시"],
+  ["3.4.1 개인정보 파기", "회원 탈퇴 후 5년이 지나도 파기 배치 작업이 누락되어 DB에 잔존하는 경우", "무시"],
+  ["3.4.1 개인정보 파기", "운영 DB에서 삭제된 개인정보가 백업 저장소에서 파기 기준을 초과해 보관되는 경우", "무시"],
+  ["2.6.1 접근통제", "퇴사자 계정이 즉시 비활성화되지 않아 내부 시스템 접속이 유지되는 경우", "무시"],
+  ["2.6.2 접근권한 관리", "일반 조회 업무 담당자에게 관리자급 DB 권한이 부여된 경우", "무시"],
+  ["2.7.2 암호화 적용", "내부 API 구간에서 TLS 없이 평문으로 인증 토큰을 전송하는 경우", "무시"],
+  ["1.1.3 최고책임자 지정", "CPO/CISO 지정 공고는 있으나 실제 의사결정 권한과 책임이 미정의된 경우", "무시"]
+];
+
+let bank = [];
+let refCasesByCode = new Map();
+let refCasesByCombinedKey = new Map();
+let selectedCategories = new Set();
+let similarityMode = "hybrid";
+let currentSets = [];
+let userAnswers = {};
+let deckQueue = [];
+let deckTotalCount = 0;
+let deckCycleCount = 1;
+
+function getSetsPerPage() {
+  const val = Number(document.getElementById("setsPerPageSelect").value);
+  return Number.isFinite(val) && val >= 5 && val <= 10 ? val : 5;
+}
+function escapeHtml(str) { return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function normalizeCode(code) { return String(code ?? "").trim(); }
+function normalizeCaseForMatch(text) { return String(text ?? "").toLowerCase().replace(/\s+/g, "").replace(/[“”"'`.,!?·…()[\]{}]/g, ""); }
+function formatItemCodeAndName(item) {
+  const code = escapeHtml(item?.code ?? ""), name = escapeHtml(item?.name ?? "");
+  return code && name ? `<strong>${code}</strong> <strong>${name}</strong>` : `<strong>${code || name || "미선택"}</strong>`;
+}
+function itemKey(item) { return `${normalizeCode(item.code)}::${String(item.name ?? "").trim()}`; }
+function tokenize(text) { return String(text ?? "").toLowerCase().replace(/[^가-힣a-z0-9\s]/g, " ").split(/\s+/).filter(t => t.length >= 2); }
+function jaccardSimilarity(aTokens, bTokens) {
+  const setA = new Set(aTokens), setB = new Set(bTokens);
+  if (!setA.size || !setB.size) return 0;
+  let inter = 0;
+  setA.forEach(t => { if (setB.has(t)) inter++; });
+  return inter / (setA.size + setB.size - inter);
+}
+function isSheet1HeaderRow(row) {
+  const cells = row.slice(0, 6).map(v => String(v ?? "").trim().toLowerCase());
+  if (/^\d+(\.\d+)+$/.test(cells[1] || "")) return false;
+  return (cells[0].includes("카테고리") || cells[0].includes("영역")) && (cells[1].includes("번호") || cells[1].includes("코드") || cells[2].includes("항목"));
+}
+function extractCodeFromCombined(label) { const m = String(label ?? "").trim().match(/^(\d+(?:\.\d+)+)/); return m ? m[1] : ""; }
+function normalizeCombinedKey(label) { return String(label ?? "").toLowerCase().replace(/[^가-힣a-z0-9.]/g, ""); }
+function isSheet2HeaderRow(row) {
+  const c0 = String(row[0] ?? "").trim().toLowerCase(), c1 = String(row[1] ?? "").trim().toLowerCase();
+  if (extractCodeFromCombined(c0)) return false;
+  return c0.includes("인증항목") || c0.includes("번호") || c1.includes("결함사례");
+}
+function normalizeSheet1Rows(rawRows) {
+  const rows = (rawRows || []).filter(r => Array.isArray(r) && r.some(v => String(v ?? "").trim() !== ""));
+  if (!rows.length) return [];
+  if (rows.length > MAX_ROWS) throw new Error(`행 수가 최대 허용치(${MAX_ROWS}행)를 초과했습니다.`);
+  return (isSheet1HeaderRow(rows[0]) ? rows.slice(1) : rows).map((r, idx) => {
+    const category = String(r[0] ?? "미분류").trim(), code = normalizeCode(r[1]), name = String(r[2] ?? "").trim();
+    const rootCause = String(r[3] ?? "").trim(), caseText = String(r[4] ?? "").trim(), detail = String(r[5] ?? "").trim();
+    return { id: idx, category, code, name, rootCause, caseText, detail, tokens: tokenize(`${category} ${name} ${rootCause} ${caseText} ${detail}`) };
+  }).filter(x => (x.code || x.name) && x.caseText);
+}
+function buildRefMapFromSheet2(rawRows) {
+  const byCode = new Map(), byCombined = new Map();
+  const rows = (rawRows || []).filter(r => Array.isArray(r) && r.some(v => String(v ?? "").trim() !== ""));
+  if (!rows.length) { refCasesByCombinedKey = byCombined; return byCode; }
+  (isSheet2HeaderRow(rows[0]) ? rows.slice(1) : rows).forEach(r => {
+    const combined = String(r[0] ?? "").trim(), caseText = String(r[1] ?? "").trim();
+    if (!combined || !caseText) return;
+    const code = extractCodeFromCombined(combined);
+    if (code) { if (!byCode.has(code)) byCode.set(code, []); if (!byCode.get(code).includes(caseText)) byCode.get(code).push(caseText); }
+    const cKey = normalizeCombinedKey(combined);
+    if (cKey) { if (!byCombined.has(cKey)) byCombined.set(cKey, []); if (!byCombined.get(cKey).includes(caseText)) byCombined.get(cKey).push(caseText); }
+  });
+  refCasesByCombinedKey = byCombined;
+  return byCode;
+}
+function getSheet2Cases(item) {
+  const code = normalizeCode(item?.code);
+  if (code && refCasesByCode.has(code)) return refCasesByCode.get(code);
+  const combinedKey = normalizeCombinedKey(`${item?.code ?? ""} ${item?.name ?? ""}`);
+  if (combinedKey && refCasesByCombinedKey.has(combinedKey)) return refCasesByCombinedKey.get(combinedKey);
+  return item?.caseText ? [item.caseText] : [];
+}
+function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function getFilteredPool() { const f = bank.filter(x => selectedCategories.size === 0 || selectedCategories.has(x.category)); return f.length ? f : bank; }
+function updateDeckProgressLabel() {
+  const done = Math.max(0, deckTotalCount - deckQueue.length);
+  const label = deckTotalCount > 0 ? `1회독 큐: ${deckCycleCount}회차 · ${done}/${deckTotalCount} 문항 출제됨 (남은 ${deckQueue.length}개)` : "";
+  document.getElementById("deckProgressText").textContent = label;
+  document.getElementById("quizDeckText").textContent = label;
+}
+function rebuildDeckQueue(keepCycle = false) { const pool = getFilteredPool(); deckQueue = shuffle(pool); deckTotalCount = pool.length; if (!keepCycle) deckCycleCount = 1; updateDeckProgressLabel(); }
+function drawNextBatchFromDeck(count) { if (!deckQueue.length) { deckCycleCount += 1; rebuildDeckQueue(true); } const batch = deckQueue.splice(0, Math.min(count, deckQueue.length)); updateDeckProgressLabel(); return batch; }
+function renderCategories() {
+  const wrap = document.getElementById("categoryChips"); wrap.innerHTML = "";
+  const categories = Array.from(new Set(bank.map(x => x.category)));
+  const allChip = document.createElement("button"); allChip.type = "button";
+  allChip.className = "chip" + (selectedCategories.size === categories.length && categories.length > 0 ? " selected" : "");
+  allChip.textContent = "전체";
+  allChip.onclick = () => { selectedCategories = selectedCategories.size === categories.length ? new Set() : new Set(categories); renderCategories(); rebuildDeckQueue(false); };
+  wrap.appendChild(allChip);
+  categories.forEach(cat => {
+    const chip = document.createElement("button"); chip.type = "button";
+    chip.className = "chip" + (selectedCategories.has(cat) ? " selected" : "");
+    chip.textContent = cat;
+    chip.onclick = () => { if (selectedCategories.has(cat)) selectedCategories.delete(cat); else selectedCategories.add(cat); renderCategories(); rebuildDeckQueue(false); };
+    wrap.appendChild(chip);
+  });
+}
+function loadBank(sheet1Rows, sheet2Rows, label) {
+  bank = normalizeSheet1Rows(sheet1Rows); refCasesByCode = buildRefMapFromSheet2(sheet2Rows);
+  selectedCategories = new Set(bank.map(x => x.category)); renderCategories(); rebuildDeckQueue(false);
+  document.getElementById("statusText").textContent = `${label}: Sheet 1 ${bank.length}개 항목 · Sheet 2 ${refCasesByCode.size}개 인증코드 참조 로드됨`;
+}
+function scoreSimilarity(answerItem, candidateItem) {
+  const sameCat = answerItem.category === candidateItem.category ? 1 : 0;
+  const kwSim = jaccardSimilarity(answerItem.tokens, candidateItem.tokens);
+  return similarityMode === "hybrid" ? sameCat * 10 + kwSim * 5 + Math.random() * 0.1 : kwSim * 10 + sameCat * 1.5 + Math.random() * 0.1;
+}
+function buildSets() {
+  const answerRows = drawNextBatchFromDeck(getSetsPerPage());
+  return answerRows.map(answerItem => {
+    const ansKey = itemKey(answerItem), uniqueCandidatesMap = new Map();
+    bank.forEach(row => {
+      const k = itemKey(row); if (k === ansKey) return;
+      const score = scoreSimilarity(answerItem, row), prev = uniqueCandidatesMap.get(k);
+      if (!prev || score > prev.score) uniqueCandidatesMap.set(k, { item: row, score });
+    });
+    const distractors = Array.from(uniqueCandidatesMap.values()).sort((a, b) => b.score - a.score).slice(0, CHOICES_PER_SET - 1).map(x => x.item);
+    const choices = shuffle([answerItem, ...distractors]);
+    return { answerItem, choices, answerIndex: choices.findIndex(c => itemKey(c) === ansKey) };
+  });
+}
+function showView(view) {
+  document.getElementById("configPanel").classList.toggle("hidden", view === "grade");
+  document.getElementById("quizPanel").classList.toggle("hidden", view !== "quiz");
+  document.getElementById("gradePanel").classList.toggle("hidden", view !== "grade");
+}
+function renderQuiz() {
+  userAnswers = {}; currentSets = buildSets();
+  const list = document.getElementById("questionList"); list.innerHTML = "";
+  currentSets.forEach((set, sIdx) => {
+    const card = document.createElement("div"); card.className = "set-card";
+    const choicesHtml = set.choices.map((c, cIdx) => `<button type="button" class="choice-btn" data-set="${sIdx}" data-choice="${cIdx}">${cIdx + 1}. <strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.name)}</button>`).join("");
+    card.innerHTML = `<div class="set-title">문제 ${sIdx + 1} / ${currentSets.length}</div><div class="q-case">"${escapeHtml(set.answerItem.caseText)}"</div><div class="choices">${choicesHtml}</div>`;
+    list.appendChild(card);
+  });
+  list.querySelectorAll(".choice-btn").forEach(btn => {
+    btn.onclick = () => {
+      const sIdx = Number(btn.dataset.set), cIdx = Number(btn.dataset.choice);
+      userAnswers[sIdx] = cIdx;
+      btn.parentElement.querySelectorAll(".choice-btn").forEach(b => b.classList.remove("picked"));
+      btn.classList.add("picked");
+    };
+  });
+  document.getElementById("scoreText").textContent = ""; showView("quiz");
+}
+function formatCasesBlock(titleHtml, cases, questionCaseText) {
+  if (!cases.length) return `<div class="case-box">${titleHtml}<div class="meta">Sheet 2에 등록된 결함사례가 없습니다.</div></div>`;
+  const targetNorm = normalizeCaseForMatch(questionCaseText);
+  const itemsHtml = cases.map(c => `<li>${targetNorm && normalizeCaseForMatch(c) === targetNorm ? `<span class="case-highlight">${escapeHtml(c)}</span>` : escapeHtml(c)}</li>`).join("");
+  return `<div class="case-box">${titleHtml}<ol class="case-list">${itemsHtml}</ol></div>`;
+}
+function gradeAndShowPage() {
+  if (!currentSets.length) return;
+  let score = 0; const gradeList = document.getElementById("gradeList"); gradeList.innerHTML = "";
+  currentSets.forEach((set, sIdx) => {
+    const pickedIdx = userAnswers[sIdx], pickedItem = pickedIdx !== undefined ? set.choices[pickedIdx] : null, isRight = pickedIdx === set.answerIndex;
+    if (isRight) score++;
+    const questionCaseText = set.answerItem.caseText, ansBoldLabel = formatItemCodeAndName(set.answerItem), ansCases = getSheet2Cases(set.answerItem);
+    let detailHtml = isRight
+      ? `<div>정답 인증항목: ${ansBoldLabel}</div>${formatCasesBlock(`${ansBoldLabel}(정답 인증항목)의 결함사례 전체(Sheet 2 B열)`, ansCases, questionCaseText)}`
+      : `<div>선택한 오답: ${pickedItem ? formatItemCodeAndName(pickedItem) : "미선택"}</div>${formatCasesBlock(`${pickedItem ? formatItemCodeAndName(pickedItem) : "미선택"}(선택 오답 인증항목)의 결함사례 전체(Sheet 2 B열)`, pickedItem ? getSheet2Cases(pickedItem) : [], questionCaseText)}<div style="margin-top: 14px;">정답: ${ansBoldLabel}</div>${formatCasesBlock(`${ansBoldLabel}(정답 인증항목)의 결함사례 전체(Sheet 2 B열)`, ansCases, questionCaseText)}<div class="meta">정답 세부설명 (Sheet 1 F열): ${escapeHtml(set.answerItem.detail || "-")}</div>`;
+    const choicesPreview = set.choices.map((c, cIdx) => `<div class="${cIdx === set.answerIndex ? "choice-btn correct-choice" : (cIdx === pickedIdx && !isRight ? "choice-btn wrong-choice" : "choice-btn")}" style="cursor:default;">${cIdx + 1}. <strong>${escapeHtml(c.code)}</strong> ${escapeHtml(c.name)}</div>`).join("");
+    const card = document.createElement("div"); card.className = "set-card";
+    card.innerHTML = `<div class="set-title">문제 ${sIdx + 1} / ${currentSets.length}</div><div class="q-case">"${escapeHtml(questionCaseText)}"</div><div class="choices">${choicesPreview}</div><div class="explain ${isRight ? "ok" : "bad"}"><span>${isRight ? "정답" : "오답"}</span><div class="explain-body">${detailHtml}</div></div>`;
+    gradeList.appendChild(card);
+  });
+  const summary = `이번 페이지 점수: ${score} / ${currentSets.length}`;
+  document.getElementById("gradeScoreText").textContent = summary; document.getElementById("scoreText").textContent = summary; showView("grade");
+}
+
+document.getElementById("sampleBtn").onclick = () => loadBank(SAMPLE_SHEET1, SAMPLE_SHEET2, "샘플 데이터");
+document.getElementById("resetDeckBtn").onclick = () => { rebuildDeckQueue(false); document.getElementById("scoreText").textContent = ""; };
+document.getElementById("modeHybridBtn").onclick = () => { similarityMode = "hybrid"; document.getElementById("modeHybridBtn").classList.add("active"); document.getElementById("modeKeywordBtn").classList.remove("active"); };
+document.getElementById("modeKeywordBtn").onclick = () => { similarityMode = "keyword"; document.getElementById("modeKeywordBtn").classList.add("active"); document.getElementById("modeHybridBtn").classList.remove("active"); };
+document.getElementById("startBtn").onclick = () => { if (!bank.length) loadBank(SAMPLE_SHEET1, SAMPLE_SHEET2, "샘플 데이터"); if (!deckTotalCount) rebuildDeckQueue(false); renderQuiz(); };
+document.getElementById("gradeBtn").onclick = gradeAndShowPage;
+document.getElementById("nextBtn").onclick = renderQuiz;
+document.getElementById("backToConfigBtn").onclick = () => showView("config");
+document.getElementById("gradeToConfigBtn").onclick = () => showView("config");
+
+document.getElementById("fileInput").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0]; if (!file) return;
+  if (file.size > MAX_FILE_BYTES) { document.getElementById("statusText").textContent = "파일 크기가 25MB를 초과합니다."; return; }
+  if (typeof XLSX === "undefined") { document.getElementById("statusText").textContent = "엑셀 파서(xlsx)가 로드되지 않았습니다."; return; }
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellFormula: false, cellHTML: false });
+    const names = wb.SheetNames || []; if (!names.length) throw new Error("시트가 없습니다.");
+    loadBank(XLSX.utils.sheet_to_json(wb.Sheets[names[0]], { header: 1, defval: "" }), names.length > 1 ? XLSX.utils.sheet_to_json(wb.Sheets[names[1]], { header: 1, defval: "" }) : [], file.name);
+  } catch (err) { document.getElementById("statusText").textContent = `파일 로드 실패: ${err.message || "형식 오류"}`; }
+});
+
+loadBank(SAMPLE_SHEET1, SAMPLE_SHEET2, "샘플 데이터");
+</script>
+</body>
+</html>
