@@ -183,9 +183,7 @@ function isHeaderRow(row) {
 }
 function splitCasesCell(cellValue) {
   const raw = String(cellValue ?? "").trim(); if (!raw) return [];
-  return Array.from(new Set(raw.split(/
-?
-+/).map(s => s.replace(/^[•·\-*]\s*/, "").trim()).filter(Boolean)));
+  return Array.from(new Set(raw.split(/\r?\n+/).map(s => s.replace(/^[•·\-*]\s*/, "").trim()).filter(Boolean)));
 }
 function tokenize(text) { return String(text ?? "").toLowerCase().replace(/[^가-힣a-z0-9\s]/g, " ").split(/\s+/).filter(t => t.length >= 2 && !STOPWORDS.has(t)); }
 function buildCharBigrams(text) {
@@ -335,7 +333,11 @@ document.getElementById("fileInput").addEventListener("change", async (e) => {
     const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellFormula: false, cellHTML: false });
     const names = wb.SheetNames || []; if (!names.length) throw new Error("시트가 없습니다.");
     loadBank(XLSX.utils.sheet_to_json(wb.Sheets[names[0]], { header: 1, defval: "" }), file.name);
+    if (!questionPool.length) {
+      document.getElementById("statusText").textContent = `${file.name}: 출제 가능한 행(A·B열)이 없습니다. 첫 시트 열 위치를 확인하세요.`;
+    }
   } catch (err) { document.getElementById("statusText").textContent = `파일 로드 실패: ${err.message || "형식 오류"}`; }
+  finally { e.target.value = ""; }
 });
 
 loadBank(SAMPLE_ROWS, "샘플 데이터");
