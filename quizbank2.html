@@ -68,9 +68,8 @@
   <section class="panel" id="configPanel">
     <div class="row">
       <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
-      <button class="btn" id="sampleBtn" type="button">샘플 데이터로 테스트</button>
       <button class="btn" id="resetDeckBtn" type="button">1회독 큐 초기화</button>
-      <span id="statusText" class="sub">파일을 업로드하거나 샘플 데이터를 불러오세요.</span>
+      <span id="statusText" class="sub">엑셀 또는 CSV 파일을 업로드하세요.</span>
     </div>
     <div class="row" style="margin-top: 14px;">
       <label for="setsPerPageSelect"><strong>페이지당 문항 수</strong></label>
@@ -140,28 +139,6 @@ const STOPWORDS = new Set([
   "위한", "따라", "통해", "이를", "해당", "관련", "항목", "인증", "수립", "운영",
   "관리", "여부", "기준", "절차", "방법", "사항", "내역", "이상", "이하", "등의"
 ]);
-
-const SAMPLE_SHEET1 = [
-  ["3. 개인정보 처리단계별 요구사항", "3.2.2", "개인정보 품질보장", "변경 반영 절차 미비", "정보주체가 개명 또는 주민등록번호를 변경하였을 경우, 이를 반영하여 정보를 수정할 수 있는 절차와 방법이 없는 경우", "수집·이용하는 개인정보는 정확하고 최신 상태로 유지되어야 합니다."],
-  ["3. 개인정보 처리단계별 요구사항", "3.2.1", "개인정보 수집 시 파기·동의", "목적 외 항목 수집", "서비스 제공에 불필요한 주민등록번호를 필수 입력값으로 수집하는 경우", "법령상 근거 없이 고유식별정보를 수집하지 않도록 통제해야 합니다."],
-  ["3. 개인정보 처리단계별 요구사항", "3.4.1", "개인정보 파기", "보관기간 경과 미파기", "회원 탈퇴 후 5년이 지나도 파기 배치 작업이 누락되어 DB에 잔존하는 경우", "보유기간 경과 또는 처리 목적 달성 시 지체 없이 파기해야 합니다."],
-  ["2. 보호대책 요구사항", "2.6.1", "접근통제", "권한 검토 누락", "퇴사자 계정이 즉시 비활성화되지 않아 내부 시스템 접속이 유지되는 경우", "업무 변경 및 퇴사 시 접근권한을 즉시 회수해야 합니다."],
-  ["2. 보호대책 요구사항", "2.6.2", "접근권한 관리", "과도한 권한 부여", "일반 조회 업무 담당자에게 관리자급 DB 권한이 부여된 경우", "최소권한 원칙에 따라 직무별 접근권한을 차등 부여해야 합니다."],
-  ["2. 보호대책 요구사항", "2.7.2", "암호화 적용", "전송구간 평문 노출", "내부 API 구간에서 TLS 없이 평문으로 인증 토큰을 전송하는 경우", "중요정보는 저장 및 전송 시 암호화해야 합니다."],
-  ["1. 관리체계 수립 및 운영", "1.1.3", "최고책임자 지정", "역할 문서화 부재", "CPO/CISO 지정 공고는 있으나 실제 의사결정 권한과 책임이 미정의된 경우", "관리체계 운영을 위한 책임과 권한을 명확히 해야 합니다."]
-];
-
-const SAMPLE_SHEET2 = [
-  ["3.2.2 개인정보 품질보장", "정보주체가 개명 또는 주민등록번호를 변경하였을 경우, 이를 반영하여 정보를 수정할 수 있는 절차와 방법이 없는 경우", "무시"],
-  ["3.2.2 개인정보 품질보장", "외부 기관 정정 통보를 수신하고도 내부 시스템의 개인정보 갱신이 반영되지 않은 경우", "무시"],
-  ["3.2.1 개인정보 수집 시 파기·동의", "서비스 제공에 불필요한 주민등록번호를 필수 입력값으로 수집하는 경우", "무시"],
-  ["3.4.1 개인정보 파기", "회원 탈퇴 후 5년이 지나도 파기 배치 작업이 누락되어 DB에 잔존하는 경우", "무시"],
-  ["3.4.1 개인정보 파기", "운영 DB에서 삭제된 개인정보가 백업 저장소에서 파기 기준을 초과해 보관되는 경우", "무시"],
-  ["2.6.1 접근통제", "퇴사자 계정이 즉시 비활성화되지 않아 내부 시스템 접속이 유지되는 경우", "무시"],
-  ["2.6.2 접근권한 관리", "일반 조회 업무 담당자에게 관리자급 DB 권한이 부여된 경우", "무시"],
-  ["2.7.2 암호화 적용", "내부 API 구간에서 TLS 없이 평문으로 인증 토큰을 전송하는 경우", "무시"],
-  ["1.1.3 최고책임자 지정", "CPO/CISO 지정 공고는 있으나 실제 의사결정 권한과 책임이 미정의된 경우", "무시"]
-];
 
 let bank = [];
 let refCasesByCode = new Map();
@@ -263,8 +240,9 @@ function isSheet2HeaderRow(row) {
 function normalizeSheet1Rows(rawRows) {
   const rows = (rawRows || []).filter(r => Array.isArray(r) && r.some(v => String(v ?? "").trim() !== ""));
   if (!rows.length) return [];
-  if (rows.length > MAX_ROWS) throw new Error(`행 수가 최대 허용치(${MAX_ROWS}행)를 초과했습니다.`);
-  return (isSheet1HeaderRow(rows[0]) ? rows.slice(1) : rows).map((r, idx) => {
+  const dataRows = isSheet1HeaderRow(rows[0]) ? rows.slice(1) : rows;
+  if (dataRows.length > MAX_ROWS) throw new Error(`행 수가 최대 허용치(${MAX_ROWS}행)를 초과했습니다.`);
+  return dataRows.map((r, idx) => {
     const category = String(r[0] ?? "미분류").trim(), code = normalizeCode(r[1]), name = String(r[2] ?? "").trim();
     const rootCause = String(r[3] ?? "").trim(), caseText = String(r[4] ?? "").trim(), detail = String(r[5] ?? "").trim();
     return { id: idx, category, code, name, rootCause, caseText, detail };
@@ -300,7 +278,16 @@ function updateDeckProgressLabel() {
   document.getElementById("deckProgressText").textContent = label;
   document.getElementById("quizDeckText").textContent = label;
 }
-function rebuildDeckQueue(keepCycle = false) { const pool = getFilteredPool(); deckQueue = shuffle(pool); deckTotalCount = pool.length; if (!keepCycle) deckCycleCount = 1; updateDeckProgressLabel(); }
+function rebuildDeckQueue(keepCycle = false) {
+  const pool = getFilteredPool();
+  deckQueue = shuffle(pool);
+  deckTotalCount = pool.length;
+  if (!keepCycle) deckCycleCount = 1;
+  currentSets = [];
+  userAnswers = {};
+  document.getElementById("scoreText").textContent = "";
+  updateDeckProgressLabel();
+}
 function drawNextBatchFromDeck(count) { if (!deckQueue.length) { deckCycleCount += 1; rebuildDeckQueue(true); } const batch = deckQueue.splice(0, Math.min(count, deckQueue.length)); updateDeckProgressLabel(); return batch; }
 function renderCategories() {
   const wrap = document.getElementById("categoryChips"); wrap.innerHTML = "";
@@ -325,10 +312,12 @@ function loadBank(sheet1Rows, sheet2Rows, label) {
   selectedCategories = new Set(bank.map(x => x.category));
   renderCategories();
   rebuildDeckQueue(false);
-  document.getElementById("statusText").textContent = `${label}: Sheet 1 ${bank.length}개 항목 · Sheet 2 ${refCasesByCode.size}개 인증코드 참조 로드됨`;
+  const uniqueKeys = new Set(bank.map(itemKey));
+  const lowItemNote = uniqueKeys.size > 0 && uniqueKeys.size < CHOICES_PER_SET ? ` (주의: 고유 인증항목이 ${uniqueKeys.size}개로 5지선다 미만)` : "";
+  document.getElementById("statusText").textContent = `${label}: Sheet 1 ${bank.length}개 항목 · Sheet 2 ${refCasesByCode.size}개 인증코드 참조 로드됨${lowItemNote}`;
+  showView("config");
 }
 
-// 1) 동일 A열에서 최소 3개 우선 -> 2) 부족분 E열 TF-IDF 유사도 기반 교차 보완 -> 3) 무작위 폴백 (보기 5개 인증항목 중복 금지)
 function selectDistractorsForAnswer(answerItem) {
   const needTotal = CHOICES_PER_SET - 1;
   const ansKey = itemKey(answerItem);
@@ -353,11 +342,8 @@ function selectDistractorsForAnswer(answerItem) {
   };
 
   if (similarityMode === "hybrid") {
-    // 1단계: 동일 카테고리(A열) 내 유사도 상위 최소 3개 확보
     const sameCategoryRows = bank.filter(r => r.category === answerItem.category && itemKey(r) !== ansKey);
     pickBestUniqueByKey(sameCategoryRows, Math.min(MIN_SAME_CATEGORY_DISTRACTORS, needTotal));
-
-    // 2단계: 부족분은 전체 E열 결함사례 TF-IDF 유사도 상위 항목으로 교차 보완
     if (distractors.length < needTotal) {
       pickBestUniqueByKey(bank, needTotal);
     }
@@ -365,7 +351,6 @@ function selectDistractorsForAnswer(answerItem) {
     pickBestUniqueByKey(bank, needTotal);
   }
 
-  // 3단계: 그래도 부족하면 남은 고유 인증항목 중 무작위 채움
   if (distractors.length < needTotal) {
     const remainingUnique = shuffle(
       Array.from(
@@ -401,6 +386,11 @@ function showView(view) {
   document.getElementById("gradePanel").classList.toggle("hidden", view !== "grade");
 }
 function renderQuiz() {
+  if (!bank.length) {
+    document.getElementById("statusText").textContent = "출제 가능한 데이터가 없습니다. 먼저 엑셀/CSV 파일을 업로드하세요.";
+    showView("config");
+    return;
+  }
   userAnswers = {}; currentSets = buildSets();
   const list = document.getElementById("questionList"); list.innerHTML = "";
   currentSets.forEach((set, sIdx) => {
@@ -444,11 +434,17 @@ function gradeAndShowPage() {
   document.getElementById("gradeScoreText").textContent = summary; document.getElementById("scoreText").textContent = summary; showView("grade");
 }
 
-document.getElementById("sampleBtn").onclick = () => loadBank(SAMPLE_SHEET1, SAMPLE_SHEET2, "샘플 데이터");
-document.getElementById("resetDeckBtn").onclick = () => { rebuildDeckQueue(false); document.getElementById("scoreText").textContent = ""; };
+document.getElementById("resetDeckBtn").onclick = () => { rebuildDeckQueue(false); };
 document.getElementById("modeHybridBtn").onclick = () => { similarityMode = "hybrid"; document.getElementById("modeHybridBtn").classList.add("active"); document.getElementById("modeKeywordBtn").classList.remove("active"); };
 document.getElementById("modeKeywordBtn").onclick = () => { similarityMode = "keyword"; document.getElementById("modeKeywordBtn").classList.add("active"); document.getElementById("modeHybridBtn").classList.remove("active"); };
-document.getElementById("startBtn").onclick = () => { if (!bank.length) loadBank(SAMPLE_SHEET1, SAMPLE_SHEET2, "샘플 데이터"); if (!deckTotalCount) rebuildDeckQueue(false); renderQuiz(); };
+document.getElementById("startBtn").onclick = () => {
+  if (!bank.length) {
+    document.getElementById("statusText").textContent = "출제 가능한 데이터가 없습니다. 먼저 엑셀/CSV 파일을 업로드하세요.";
+    return;
+  }
+  if (!deckTotalCount) rebuildDeckQueue(false);
+  renderQuiz();
+};
 document.getElementById("gradeBtn").onclick = gradeAndShowPage;
 document.getElementById("nextBtn").onclick = renderQuiz;
 document.getElementById("backToConfigBtn").onclick = () => showView("config");
@@ -456,16 +452,18 @@ document.getElementById("gradeToConfigBtn").onclick = () => showView("config");
 
 document.getElementById("fileInput").addEventListener("change", async (e) => {
   const file = e.target.files?.[0]; if (!file) return;
-  if (file.size > MAX_FILE_BYTES) { document.getElementById("statusText").textContent = "파일 크기가 25MB를 초과합니다."; return; }
-  if (typeof XLSX === "undefined") { document.getElementById("statusText").textContent = "엑셀 파서(xlsx)가 로드되지 않았습니다."; return; }
+  if (file.size > MAX_FILE_BYTES) { document.getElementById("statusText").textContent = "파일 크기가 25MB를 초과합니다."; e.target.value = ""; return; }
+  if (typeof XLSX === "undefined") { document.getElementById("statusText").textContent = "엑셀 파서(xlsx)가 로드되지 않았습니다."; e.target.value = ""; return; }
   try {
     const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellFormula: false, cellHTML: false });
     const names = wb.SheetNames || []; if (!names.length) throw new Error("시트가 없습니다.");
     loadBank(XLSX.utils.sheet_to_json(wb.Sheets[names[0]], { header: 1, defval: "" }), names.length > 1 ? XLSX.utils.sheet_to_json(wb.Sheets[names[1]], { header: 1, defval: "" }) : [], file.name);
+    if (!bank.length) {
+      document.getElementById("statusText").textContent = `${file.name}: 출제 가능한 행(A·B/C·E열)이 없습니다. 첫 시트 열 위치를 확인하세요.`;
+    }
   } catch (err) { document.getElementById("statusText").textContent = `파일 로드 실패: ${err.message || "형식 오류"}`; }
+  finally { e.target.value = ""; }
 });
-
-loadBank(SAMPLE_SHEET1, SAMPLE_SHEET2, "샘플 데이터");
 </script>
 </body>
 </html>
