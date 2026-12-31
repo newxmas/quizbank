@@ -86,9 +86,10 @@
     <div style="margin-top: 14px;">
       <strong>유사 보기 구성 기준</strong>
       <div class="row" style="margin-top: 6px;">
-        <button class="btn active" id="modeHybridBtn" type="button">A열 동일 + 키워드 유사도 우선</button>
-        <button class="btn" id="modeKeywordBtn" type="button">키워드 유사도 우선 (카테고리 교차 허용)</button>
+        <button class="btn active" id="modeHybridBtn" type="button">동일 A열 최소 3개 + E열 TF-IDF 유사도 보완</button>
+        <button class="btn" id="modeKeywordBtn" type="button">E열 TF-IDF 유사도 우선 (카테고리 교차 허용)</button>
       </div>
+      <div class="meta">※ 보기 5개는 인증항목(B+C열) 중복 없이 구성하며, 부족분은 무작위 항목으로 채웁니다.</div>
     </div>
     <div style="margin-top: 14px;">
       <strong>카테고리(A열) 선택 (복수 선택 가능)</strong>
@@ -130,8 +131,15 @@
 "use strict";
 
 const CHOICES_PER_SET = 5;
+const MIN_SAME_CATEGORY_DISTRACTORS = 3;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_ROWS = 20000;
+
+const STOPWORDS = new Set([
+  "경우", "대한", "위해", "있는", "없는", "있으며", "하며", "하여", "하고", "또는",
+  "위한", "따라", "통해", "이를", "해당", "관련", "항목", "인증", "수립", "운영",
+  "관리", "여부", "기준", "절차", "방법", "사항", "내역", "이상", "이하", "등의"
+]);
 
 const SAMPLE_SHEET1 = [
   ["3. 개인정보 처리단계별 요구사항", "3.2.2", "개인정보 품질보장", "변경 반영 절차 미비", "정보주체가 개명 또는 주민등록번호를 변경하였을 경우, 이를 반영하여 정보를 수정할 수 있는 절차와 방법이 없는 경우", "수집·이용하는 개인정보는 정확하고 최신 상태로 유지되어야 합니다."],
@@ -166,6 +174,11 @@ let deckQueue = [];
 let deckTotalCount = 0;
 let deckCycleCount = 1;
 
+// E열 결함사례 TF-IDF + 문자 2-gram 인덱스
+let tfidfVectors = new Map();
+let tfidfNorms = new Map();
+let bigramSets = new Map();
+
 function getSetsPerPage() {
   const val = Number(document.getElementById("setsPerPageSelect").value);
   return Number.isFinite(val) && val >= 5 && val <= 10 ? val : 5;
@@ -178,13 +191,62 @@ function formatItemCodeAndName(item) {
   return code && name ? `<strong>${code}</strong> <strong>${name}</strong>` : `<strong>${code || name || "미선택"}</strong>`;
 }
 function itemKey(item) { return `${normalizeCode(item.code)}::${String(item.name ?? "").trim()}`; }
-function tokenize(text) { return String(text ?? "").toLowerCase().replace(/[^가-힣a-z0-9\s]/g, " ").split(/\s+/).filter(t => t.length >= 2); }
-function jaccardSimilarity(aTokens, bTokens) {
-  const setA = new Set(aTokens), setB = new Set(bTokens);
-  if (!setA.size || !setB.size) return 0;
+function tokenize(text) {
+  return String(text ?? "").toLowerCase().replace(/[^가-힣a-z0-9\s]/g, " ").split(/\s+/).filter(t => t.length >= 2 && !STOPWORDS.has(t));
+}
+function buildCharBigrams(text) {
+  const norm = String(text ?? "").toLowerCase().replace(/[^가-힣a-z0-9]/g, ""), set = new Set();
+  if (norm.length < 2) { if (norm) set.add(norm); return set; }
+  for (let i = 0; i < norm.length - 1; i++) set.add(norm.slice(i, i + 2));
+  return set;
+}
+function buildCaseSimilarityIndex(rows) {
+  tfidfVectors = new Map();
+  tfidfNorms = new Map();
+  bigramSets = new Map();
+  const N = rows.length, df = new Map(), docTokens = new Map();
+
+  rows.forEach(row => {
+    const tokens = tokenize(row.caseText);
+    docTokens.set(row.id, tokens);
+    bigramSets.set(row.id, buildCharBigrams(row.caseText));
+    new Set(tokens).forEach(term => df.set(term, (df.get(term) || 0) + 1));
+  });
+
+  rows.forEach(row => {
+    const tokens = docTokens.get(row.id) || [];
+    const tf = new Map();
+    tokens.forEach(t => tf.set(t, (tf.get(t) || 0) + 1));
+    const vec = new Map();
+    let normSq = 0;
+    tf.forEach((count, term) => {
+      const idf = Math.log((N + 1) / ((df.get(term) || 0) + 1)) + 1;
+      const w = (count / Math.max(1, tokens.length)) * idf;
+      vec.set(term, w);
+      normSq += w * w;
+    });
+    tfidfVectors.set(row.id, vec);
+    tfidfNorms.set(row.id, Math.sqrt(normSq));
+  });
+}
+function cosineSimilarity(idA, idB) {
+  const vA = tfidfVectors.get(idA), vB = tfidfVectors.get(idB);
+  const nA = tfidfNorms.get(idA) || 0, nB = tfidfNorms.get(idB) || 0;
+  if (!vA || !vB || !nA || !nB) return 0;
+  let dot = 0;
+  const [s, l] = vA.size <= vB.size ? [vA, vB] : [vB, vA];
+  s.forEach((w, t) => { if (l.has(t)) dot += w * l.get(t); });
+  return dot / (nA * nB);
+}
+function bigramJaccard(idA, idB) {
+  const sA = bigramSets.get(idA), sB = bigramSets.get(idB);
+  if (!sA || !sB || !sA.size || !sB.size) return 0;
   let inter = 0;
-  setA.forEach(t => { if (setB.has(t)) inter++; });
-  return inter / (setA.size + setB.size - inter);
+  sA.forEach(g => { if (sB.has(g)) inter++; });
+  return inter / (sA.size + sB.size - inter);
+}
+function computeCaseSimilarity(rowA, rowB) {
+  return cosineSimilarity(rowA.id, rowB.id) * 0.65 + bigramJaccard(rowA.id, rowB.id) * 0.35;
 }
 function isSheet1HeaderRow(row) {
   const cells = row.slice(0, 6).map(v => String(v ?? "").trim().toLowerCase());
@@ -205,7 +267,7 @@ function normalizeSheet1Rows(rawRows) {
   return (isSheet1HeaderRow(rows[0]) ? rows.slice(1) : rows).map((r, idx) => {
     const category = String(r[0] ?? "미분류").trim(), code = normalizeCode(r[1]), name = String(r[2] ?? "").trim();
     const rootCause = String(r[3] ?? "").trim(), caseText = String(r[4] ?? "").trim(), detail = String(r[5] ?? "").trim();
-    return { id: idx, category, code, name, rootCause, caseText, detail, tokens: tokenize(`${category} ${name} ${rootCause} ${caseText} ${detail}`) };
+    return { id: idx, category, code, name, rootCause, caseText, detail };
   }).filter(x => (x.code || x.name) && x.caseText);
 }
 function buildRefMapFromSheet2(rawRows) {
@@ -257,25 +319,78 @@ function renderCategories() {
   });
 }
 function loadBank(sheet1Rows, sheet2Rows, label) {
-  bank = normalizeSheet1Rows(sheet1Rows); refCasesByCode = buildRefMapFromSheet2(sheet2Rows);
-  selectedCategories = new Set(bank.map(x => x.category)); renderCategories(); rebuildDeckQueue(false);
+  bank = normalizeSheet1Rows(sheet1Rows);
+  refCasesByCode = buildRefMapFromSheet2(sheet2Rows);
+  buildCaseSimilarityIndex(bank);
+  selectedCategories = new Set(bank.map(x => x.category));
+  renderCategories();
+  rebuildDeckQueue(false);
   document.getElementById("statusText").textContent = `${label}: Sheet 1 ${bank.length}개 항목 · Sheet 2 ${refCasesByCode.size}개 인증코드 참조 로드됨`;
 }
-function scoreSimilarity(answerItem, candidateItem) {
-  const sameCat = answerItem.category === candidateItem.category ? 1 : 0;
-  const kwSim = jaccardSimilarity(answerItem.tokens, candidateItem.tokens);
-  return similarityMode === "hybrid" ? sameCat * 10 + kwSim * 5 + Math.random() * 0.1 : kwSim * 10 + sameCat * 1.5 + Math.random() * 0.1;
+
+// 1) 동일 A열에서 최소 3개 우선 -> 2) 부족분 E열 TF-IDF 유사도 기반 교차 보완 -> 3) 무작위 폴백 (보기 5개 인증항목 중복 금지)
+function selectDistractorsForAnswer(answerItem) {
+  const needTotal = CHOICES_PER_SET - 1;
+  const ansKey = itemKey(answerItem);
+  const usedKeys = new Set([ansKey]);
+  const distractors = [];
+
+  const pickBestUniqueByKey = (rows, limit) => {
+    const bestByKey = new Map();
+    rows.forEach(row => {
+      const k = itemKey(row);
+      if (usedKeys.has(k)) return;
+      const score = computeCaseSimilarity(answerItem, row) + Math.random() * 0.001;
+      const prev = bestByKey.get(k);
+      if (!prev || score > prev.score) bestByKey.set(k, { item: row, score });
+    });
+    const ranked = Array.from(bestByKey.values()).sort((a, b) => b.score - a.score);
+    for (const entry of ranked) {
+      if (distractors.length >= limit) break;
+      usedKeys.add(itemKey(entry.item));
+      distractors.push(entry.item);
+    }
+  };
+
+  if (similarityMode === "hybrid") {
+    // 1단계: 동일 카테고리(A열) 내 유사도 상위 최소 3개 확보
+    const sameCategoryRows = bank.filter(r => r.category === answerItem.category && itemKey(r) !== ansKey);
+    pickBestUniqueByKey(sameCategoryRows, Math.min(MIN_SAME_CATEGORY_DISTRACTORS, needTotal));
+
+    // 2단계: 부족분은 전체 E열 결함사례 TF-IDF 유사도 상위 항목으로 교차 보완
+    if (distractors.length < needTotal) {
+      pickBestUniqueByKey(bank, needTotal);
+    }
+  } else {
+    pickBestUniqueByKey(bank, needTotal);
+  }
+
+  // 3단계: 그래도 부족하면 남은 고유 인증항목 중 무작위 채움
+  if (distractors.length < needTotal) {
+    const remainingUnique = shuffle(
+      Array.from(
+        bank.reduce((map, row) => {
+          const k = itemKey(row);
+          if (!usedKeys.has(k) && !map.has(k)) map.set(k, row);
+          return map;
+        }, new Map()).values()
+      )
+    );
+    for (const row of remainingUnique) {
+      if (distractors.length >= needTotal) break;
+      usedKeys.add(itemKey(row));
+      distractors.push(row);
+    }
+  }
+
+  return distractors;
 }
+
 function buildSets() {
   const answerRows = drawNextBatchFromDeck(getSetsPerPage());
   return answerRows.map(answerItem => {
-    const ansKey = itemKey(answerItem), uniqueCandidatesMap = new Map();
-    bank.forEach(row => {
-      const k = itemKey(row); if (k === ansKey) return;
-      const score = scoreSimilarity(answerItem, row), prev = uniqueCandidatesMap.get(k);
-      if (!prev || score > prev.score) uniqueCandidatesMap.set(k, { item: row, score });
-    });
-    const distractors = Array.from(uniqueCandidatesMap.values()).sort((a, b) => b.score - a.score).slice(0, CHOICES_PER_SET - 1).map(x => x.item);
+    const ansKey = itemKey(answerItem);
+    const distractors = selectDistractorsForAnswer(answerItem);
     const choices = shuffle([answerItem, ...distractors]);
     return { answerItem, choices, answerIndex: choices.findIndex(c => itemKey(c) === ansKey) };
   });
