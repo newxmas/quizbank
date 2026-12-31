@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ISMS-P 문제은행 포털</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --border: #e5e7eb;
+      --ok: #15803d;
+      --ok-bg: #f0fdf4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 32px 18px 64px; }
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    .sub { color: var(--muted); font-size: 14px; margin: 0; }
+    .badge-local {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid #bbf7d0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .filter-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .step { font-size: 12px; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+    .title { margin: 0 0 8px; font-size: 19px; }
+    .desc { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+    .file-tag {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--text);
+      background: #f3f4f6;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+    }
+    .actions { display: flex; gap: 8px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: #fff;
+      flex: 1;
+    }
+    .btn.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    footer {
+      margin-top: 24px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>ISMS-P 문제은행 포털</h1>
+        <p class="sub">단일 주소 진입 허브 · 3종의 독립 문제은행 HTML을 연결합니다.</p>
+      </div>
+      <span class="badge-local">브라우저 로컬 처리</span>
+    </header>
+
+    <nav class="toolbar" aria-label="문제은행 필터">
+      <button type="button" class="filter-btn active" data-filter="all">전체 (3)</button>
+      <button type="button" class="filter-btn" data-filter="system">인증제도</button>
+      <button type="button" class="filter-btn" data-filter="case">결함사례</button>
+      <button type="button" class="filter-btn" data-filter="detail">세부설명</button>
+    </nav>
+
+    <main class="grid" id="bankGrid">
+      <article class="card" data-category="system">
+        <div>
+          <div class="step">01 · 인증제도</div>
+          <h2 class="title">인증제도문제은행</h2>
+          <p class="desc">ISMS-P 인증제도·체계·절차 관련 문항을 엑셀 기반으로 출제하고 복습합니다.</p>
+          <span class="file-tag">quizbank1.html</span>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./quizbank1.html">문제은행 열기</a>
+          <a class="btn" href="./quizbank1.html" target="_blank" rel="noopener noreferrer">새 탭</a>
+        </div>
+      </article>
+
+      <article class="card" data-category="case">
+        <div>
+          <div class="step">02 · 결함사례</div>
+          <h2 class="title">결함사례매칭문제은행</h2>
+          <p class="desc">결함사례를 제시하고 알맞은 인증항목을 매칭하는 객관식 문제은행입니다.</p>
+          <span class="file-tag">quizbank2.html</span>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./quizbank2.html">문제은행 열기</a>
+          <a class="btn" href="./quizbank2.html" target="_blank" rel="noopener noreferrer">새 탭</a>
+        </div>
+      </article>
+
+      <article class="card" data-category="detail">
+        <div>
+          <div class="step">03 · 세부설명</div>
+          <h2 class="title">세부설명매칭문제은행</h2>
+          <p class="desc">세부설명 기준 유사도 오답 구성과 전체 세부설명·결함사례 복습을 지원합니다.</p>
+          <span class="file-tag">quizbank3.html</span>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./quizbank3.html">문제은행 열기</a>
+          <a class="btn" href="./quizbank3.html" target="_blank" rel="noopener noreferrer">새 탭</a>
+        </div>
+      </article>
+    </main>
+
+    <footer>
+      업로드한 엑셀 파일은 서버로 전송되지 않으며 브라우저 메모리에서만 처리됩니다.
+      GitHub 저장소에는 본 파일을 <code>index.html</code>로, 각 문제은행을 <code>quizbank1.html</code>, <code>quizbank2.html</code>, <code>quizbank3.html</code>로 루트에 배치하세요.
+    </footer>
+  </div>
+
+  <script>
+    "use strict";
+    const buttons = document.querySelectorAll(".filter-btn");
+    const cards = document.querySelectorAll("#bankGrid .card");
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const filter = btn.dataset.filter;
+        buttons.forEach((b) => b.classList.toggle("active", b === btn));
+        cards.forEach((card) => {
+          const match = filter === "all" || card.dataset.category === filter;
+          card.classList.toggle("hidden", !match);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
